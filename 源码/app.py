@@ -382,9 +382,12 @@ class ToolboxApp:
         token = (token or "").strip()
         if not url.startswith("http"):
             url = "http://" + url
+        # Jellyfin 通常在同一局域网；系统代理（如 Clash）会拦截 192.168.x.x，
+        # 这里显式直连，避免「地址明明可达却连接失败」。
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         try:
             req = urllib.request.Request(url + "/System/Info/Public")
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with opener.open(req, timeout=timeout) as r:
                 info = json.loads(r.read() or b"{}")
             name = info.get("ServerName") or info.get("Id") or "Jellyfin"
             version = info.get("Version") or ""
@@ -394,11 +397,12 @@ class ToolboxApp:
             try:
                 req = urllib.request.Request(url + "/System/Info")
                 req.add_header("X-Emby-Token", token)
-                with urllib.request.urlopen(req, timeout=timeout) as r:
+                with opener.open(req, timeout=timeout) as r:
                     r.read()
             except Exception as exc:
                 return False, "地址可达，但 token 验证失败：%s" % exc
-        return True, "已连接：%s %s（token 校验通过）" % (name, version)
+        tail = "（token 校验通过）" if token else "（未填 token，仅验证地址）"
+        return True, "已连接：%s %s%s" % (name, version, tail)
 
     def open_setup_wizard(self):
         """首次配置向导：自动发现局域网 Jellyfin，填 token，测试并保存。"""
@@ -1181,6 +1185,57 @@ class ToolboxApp:
         self.root.destroy()
 
 
+def install_https_support():
+    """打包后修复 urllib 的 HTTPS 初始化（GUI 主进程与 --_child 子进程都要用）。
+
+    --windowed 打包后 ssl.create_default_context() 会抛 FileNotFoundError，
+    而构建任何 urllib opener 时（即使请求的是 http）都会创建 HTTPSHandler。
+    旧版只把 HTTPSHandler.__init__ 换成空实现，仅适用于纯 http；谷歌机翻与
+    配置向导的「测试连接」需要真实 HTTPS，因此显式构造 SSLContext 并加载
+    随包 cacert.pem：既绕开默认证书路径搜索，又保留证书校验。
+    """
+    if getattr(install_https_support, "_installed", False):
+        return
+    install_https_support._installed = True
+    if not getattr(sys, "frozen", False):
+        return
+    ca = resource_path("cacert.pem")
+    if ca.exists():
+        os.environ["SSL_CERT_FILE"] = str(ca)
+    try:
+        import http.client as _hc
+        import urllib.request as _ur
+        import ssl as _ssl
+
+        def _safe_https_init(self, debuglevel=None, context=None, check_hostname=None):
+            _ur.AbstractHTTPHandler.__init__(
+                self,
+                debuglevel if debuglevel is not None else _hc.HTTPSConnection.debuglevel,
+            )
+            if context is None:
+                # 构建机的 codex 版 ssl.py 在 SSLContext.__new__ 里额外加载
+                # Lib/codex-rejected-cas.pem；打包后 __file__ 指向 PYZ 内路径，
+                # 该加载必抛 FileNotFoundError。临时把 __new__ 换成 C 层实现，
+                # 仍构造 Python 层 SSLContext（保留 wrap_socket 等方法）。
+                try:
+                    _ssl.SSLContext.__new__ = _ssl._SSLContext.__new__
+                except Exception:
+                    pass
+                context = _ssl.SSLContext(_ssl.PROTOCOL_TLS_CLIENT)
+                if ca.exists():
+                    context.load_verify_locations(cafile=str(ca))
+                else:
+                    context.check_hostname = False
+                    context.verify_mode = _ssl.CERT_NONE
+            if check_hostname is not None:
+                context.check_hostname = check_hostname
+            self._context = context
+
+        _ur.HTTPSHandler.__init__ = _safe_https_init
+    except Exception:
+        pass
+
+
 def run_payload_as_child(argv):
     """打包后让 exe 自身充当 Python 解释器：exe --_child <脚本> [args...]。
 
@@ -1191,46 +1246,7 @@ def run_payload_as_child(argv):
     if len(argv) < 3 or argv[1] != CHILD_FLAG:
         return False
     script = argv[2]
-    # --windowed 打包后 ssl.create_default_context() 会抛 FileNotFoundError，
-    # 构建任何 urllib opener 时都会触发。旧版把 HTTPSHandler.__init__ 换成空实现，
-    # 只适用于纯 http 的本机业务；谷歌机翻需要真实 HTTPS，因此改为显式构造
-    # SSLContext 并加载随包 cacert.pem：既绕开默认证书路径搜索，又保留证书校验。
-    if getattr(sys, "frozen", False):
-        ca = resource_path("cacert.pem")
-        if ca.exists():
-            os.environ["SSL_CERT_FILE"] = str(ca)
-        try:
-            import http.client as _hc
-            import urllib.request as _ur
-            import ssl as _ssl
-
-            def _safe_https_init(self, debuglevel=None, context=None, check_hostname=None):
-                _ur.AbstractHTTPHandler.__init__(
-                    self,
-                    debuglevel if debuglevel is not None else _hc.HTTPSConnection.debuglevel,
-                )
-                if context is None:
-                    # 构建机的 codex 版 ssl.py 在 SSLContext.__new__ 里额外加载
-                    # Lib/codex-rejected-cas.pem；打包后 __file__ 指向 PYZ 内路径，
-                    # 该加载必抛 FileNotFoundError。临时把 __new__ 换成 C 层实现，
-                    # 仍构造 Python 层 SSLContext（保留 wrap_socket 等方法）。
-                    try:
-                        _ssl.SSLContext.__new__ = _ssl._SSLContext.__new__
-                    except Exception:
-                        pass
-                    context = _ssl.SSLContext(_ssl.PROTOCOL_TLS_CLIENT)
-                    if ca.exists():
-                        context.load_verify_locations(cafile=str(ca))
-                    else:
-                        context.check_hostname = False
-                        context.verify_mode = _ssl.CERT_NONE
-                if check_hostname is not None:
-                    context.check_hostname = check_hostname
-                self._context = context
-
-            _ur.HTTPSHandler.__init__ = _safe_https_init
-        except Exception:
-            pass
+    install_https_support()
     # --windowed 打包后没有控制台，sys.stdout/stderr 可能是 None；
     # 父进程用 PIPE 捕获，这里必须重建为可写的 UTF-8 流，否则子脚本 print 会崩。
     if sys.stdout is None:
@@ -1263,6 +1279,8 @@ def main():
     # --windowed 打包后无控制台，子脚本调用必须先分发，绝不启动 GUI
     if getattr(sys, "frozen", False) and run_payload_as_child(sys.argv):
         return
+    # GUI 主进程的「测试连接」/谷歌机翻也走 urllib，必须与子进程同样修复 HTTPS
+    install_https_support()
     setup_console()
     root = tk.Tk()
     ToolboxApp(root)

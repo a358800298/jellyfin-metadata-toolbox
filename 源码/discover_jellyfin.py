@@ -20,10 +20,14 @@ import urllib.request
 DISCOVERY_PORT = 7359
 PUBLIC_INFO_PATH = "/System/Info/Public"
 
+# 局域网探测必须直连：系统里若设置了 HTTP_PROXY（如 Clash），urllib 默认会把
+# 192.168.x.x 也发给代理，导致明明同网段却「未自动发现」。这里显式禁用代理。
+_DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
 
 def _http_json(url, timeout=0.6):
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as r:
+        with _DIRECT_OPENER.open(url, timeout=timeout) as r:
             raw = r.read()
         data = json.loads(raw) if raw.strip() else {}
         return data if isinstance(data, dict) else {}
