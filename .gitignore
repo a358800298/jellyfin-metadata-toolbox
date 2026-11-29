@@ -1,0 +1,18 @@
+# 构建产物
+build/
+dist/
+*.spec.bak
+__pycache__/
+*.pyc
+
+# 后端二进制体积大，不入库；构建时自行放到 源码/backend/
+源码/backend/*.exe
+源码/backend/*.dll
+
+# 用户运行时数据
+*.log
+new_items.json
+snapshot.json
+overview_done*.json
+overview_report*.json
+user_settings.json
