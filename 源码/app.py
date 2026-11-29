@@ -173,7 +173,10 @@ def release_scripts():
                     continue
                 # 打包后 exe 充当解释器：在 "%PYEXE%" "<script>.py" 中间插入 --_child
                 if frozen and '"%PYEXE%"' in line and '.py"' in line:
-                    line = line.replace('"%PYEXE%" ', '"%PYEXE%" %s ' % CHILD_FLAG, 1)
+                    # 注意：不要写成 '"%PYEXE%" %s ' % CHILD_FLAG —— 模板里的 %P
+                    # 会被当成格式化占位符，抛 unsupported format character 'P'。
+                    line = line.replace('"%PYEXE%" ',
+                                        '"%PYEXE%" ' + CHILD_FLAG + ' ', 1)
                 kept.append(line)
             data = ("\r\n".join(kept) + "\r\n").encode("utf-8")
         else:
