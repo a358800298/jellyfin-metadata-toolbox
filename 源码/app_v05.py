@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Jellyfin 工具箱 v2.0.1
+Jellyfin 工具箱 v2.0.2
 ================================================
 运行： python app.py（正式入口，第 9 轮 6/6 已切换；直接跑 app_v05.py 等价）
 本文件承载全部界面与界面层业务，`app.py` 只做启动期转发（含 --_child 分发）。
@@ -42,6 +42,7 @@ from core import probe
 from core import scanner
 from core import selftest
 from core import translate as TR
+from pages.collection import COLLECTION_ROWS, CollectionPage
 from pages.common import CommonPage, selftest_log_text
 from pages.cover import COVER_ROWS, CoverPage
 from pages.translate import TRANSLATE_ROWS, TranslatePage
@@ -62,7 +63,8 @@ TOOLBAR_ITEMS = [
     ("log", "保存日志"),
 ]
 
-NAV_ITEMS = [("common", "公共"), ("cover", "封面"), ("translate", "翻译")]
+NAV_ITEMS = [("common", "公共"), ("cover", "封面"), ("translate", "翻译"),
+             ("collection", "合集")]
 
 LAMPS = [("backend", "后端"), ("phone", "手机"), ("proxy", "代理"), ("model", "模型")]
 
@@ -107,7 +109,7 @@ def glyph(img, kind, cx, cy, color):
 class App(tk.Tk):
     def __init__(self):
         tk.Tk.__init__(self)
-        self.title("Jellyfin 工具箱 v2.0.1")
+        self.title("Jellyfin 工具箱 v2.0.2")
         self.geometry("%dx%d" % (T.WIN_W, T.WIN_H))
         self.minsize(1200, 760)
         self.configure(bg="#0f1115")
@@ -127,6 +129,8 @@ class App(tk.Tk):
             "page": "common",
             "engine": engine,
             "selected": {"cover": set(), "translate": set()},
+            # 第 15 轮：合集页（按番号字母段建 Jellyfin Collection）
+            "collection": {"phase": "idle", "result": {}, "msg": "", "scan": {}},
             "common": {"selfcheck": "idle", "scan": "idle", "backend": "idle"},
             # 第 9 轮：五块的真实结果都在这里，页面只读不跑
             "selftest": {},          # {summary, summary_cn, items, can_start, ts}
@@ -134,7 +138,8 @@ class App(tk.Tk):
             "backend": {},           # {pid, own, how, msg}
             "log": [],               # [(hh:mm:ss, 正文)]
             "rows": {"translate": [dict(r) for r in TRANSLATE_ROWS],
-                     "cover": [dict(r) for r in COVER_ROWS]},
+                     "cover": [dict(r) for r in COVER_ROWS],
+                     "collection": [dict(r) for r in COLLECTION_ROWS]},
             "job": {},
             "ckpt": {},
             # 第 14 轮：点「开始翻译」时按引擎检测模型的结果
@@ -168,7 +173,8 @@ class App(tk.Tk):
         self.bind("<Escape>", lambda e: self._close_top())
 
         self.pages = {"common": CommonPage(self), "cover": CoverPage(self),
-                      "translate": TranslatePage(self)}
+                      "translate": TranslatePage(self),
+                      "collection": CollectionPage(self)}
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.render()
         self.after(250, self._start_prober)
@@ -815,7 +821,7 @@ class App(tk.Tk):
         G.fill_round(img, (T.NAV_W - 1, 0, T.NAV_W, h), 0, (255, 255, 255, 26), None, 0)
 
         G.text(img, (22, 26), "Jellyfin", T.font(17, True), T.TEXT + (255,))
-        G.text(img, (22, 50), "工具箱 v2.0.1", T.font(11), T.TEXT_FAINT + (255,))
+        G.text(img, (22, 50), "工具箱 v2.0.2", T.font(11), T.TEXT_FAINT + (255,))
         G.fill_round(img, (22, 74, T.NAV_W - 22, 75), 0, (255, 255, 255, 22), None, 0)
 
         # 模块项
@@ -848,7 +854,7 @@ class App(tk.Tk):
 
         # ---- 顶部工具条
         x0, y0, x1, y1 = self._content_rect()
-        G.text(img, (x0, 18), "v2.0.1 · 稳定版", T.font(11),
+        G.text(img, (x0, 18), "v2.0.2 · 稳定版", T.font(11),
                T.TEXT_FAINT + (255,))
         chip = "四灯真实探测"
         cw = G.text_w(chip, T.font(10)) + 18
@@ -869,6 +875,8 @@ class App(tk.Tk):
                self.lamp.get("backend", [None])[0],    # 公共页文案跟后端灯联动
                len(self.state["rows"]["cover"]),       # 段 9：徽标逐条递减
                len(self.state["rows"]["translate"]),
+               (self.state.get("collection") or {}).get("phase"),  # 第 15 轮：合集页状态
+               (self.state.get("collection") or {}).get("msg"),
                # 第 9 轮：卡上的「上次 xx」文案随真实结果变
                (self.state.get("selftest") or {}).get("ts"),
                (self.state.get("scan") or {}).get("ts"),
@@ -950,6 +958,7 @@ class App(tk.Tk):
             G.tooltip(img, (T.NAV_W - 30, ny + 40),
                       {"cover": ["封面支线 · 待补 %d 部" % len(self.state["rows"]["cover"])],
                        "translate": ["翻译支线 · 待翻 %d 条" % len(self.state["rows"]["translate"])],
+                       "collection": ["合集 · 按番号前缀分组建 Jellyfin Collection"],
                        "common": ["公共 · 自检 / 扫描 / 启动后端"]}[self._hover[1]])
 
         if self._dim > 0:
@@ -1069,12 +1078,135 @@ class App(tk.Tk):
             self._cover_action(k)
             return
 
+        if self.state["page"] == "collection":
+            self._collection_action(k)
+            return
+
         if k == "selfcheck":
             self._start_selftest()
         elif k == "scan":
             self._start_scan()
         elif k == "backend":
             self._toggle_backend()
+        self.render()
+
+    # ---------- 第 15 轮 · 合集页（按番号前缀分组）
+    def _collection_gate(self):
+        """合集页拉库/写合集都要连 Jellyfin，沿用公共页自检门槛。"""
+        if not (self.state.get("selftest") or {}).get("can_scan"):
+            self._notice("先跑环境自检", [
+                "合集要连 Jellyfin 取库、写 Collection，自检通过前不开工。",
+                "点「开始自检」，Jellyfin 通了再回来。"])
+            return False
+        return True
+
+    def _collection_action(self, k):
+        if k == "refresh":
+            self._start_collection_scan()
+        elif k == "apply":
+            self._start_collection_sync(do_delete=False)
+        elif k == "rebuild":
+            # 二次确认：重建会删掉同名合集再建，避免误删用户手工建的合集
+            from pages.cover import ConfirmDialog
+            ConfirmDialog(self, "重建全部合集？", [
+                "会先删除与前缀同名的 Jellyfin 合集，再按当前库重建。",
+                "只删合集实体，不删影片、不改影片元数据。",
+                "你自己手工建的同名合集也会被删，请确认。"],
+                lambda: self._start_collection_sync(True)).open()
+
+    def _start_collection_scan(self):
+        if not self._collection_gate():
+            return
+        cs = self.state["collection"]
+        if cs.get("phase") in ("scan", "apply"):
+            return
+        cs.update(phase="scan", msg="正在拉库按番号前缀分组…", result={})
+        self.render()
+
+        def work():
+            try:
+                import json as _json
+                from core import collection as C
+                from core import scanner as SC
+                from core import translate as TR
+                items, total, err = SC.fetch_items(self.settings)
+                if err:
+                    raise RuntimeError(err)
+                # 分组口径：完整字母段，至少 2 部才成组
+                grouped = C.group_items(items, min_count=2)
+                rows = [{"prefix": g["prefix"], "count": g["count"], "sample": g["sample"],
+                         "status": "empty", "reason": "", "ids": g["ids"]}
+                        for g in grouped["groups"]]
+                # 标出 Jellyfin 里已存在的同名合集
+                existing, e2 = C.list_collections(self.settings)
+                for r in rows:
+                    if r["prefix"] in existing:
+                        r["status"] = "exists"
+                note = ("（已有合集列表读取失败：%s）" % e2) if e2 else ""
+                self.after(0, lambda: self._on_collection_scan(rows, grouped, note))
+            except Exception as e:
+                self.after(0, lambda: self._on_collection_error("分组失败：%s" % e))
+
+        import threading
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_collection_scan(self, rows, grouped, note=""):
+        cs = self.state["collection"]
+        cs.update(phase="idle", result={}, scan=grouped,
+                  msg=("分组完成：%d 组，共 %d 部有番号%s"
+                       % (len(rows), grouped.get("grouped", 0), note)))
+        self.state["rows"]["collection"] = rows
+        self._log_line("合集分组：%d 组 / %d 部有番号 / 无番号 %d"
+                       % (len(rows), grouped.get("grouped", 0), grouped.get("no_code", 0)),
+                       tag="collection")
+        self.render()
+
+    def _start_collection_sync(self, do_delete=False):
+        if not self._collection_gate():
+            return
+        cs = self.state["collection"]
+        if cs.get("phase") in ("scan", "apply"):
+            return
+        rows = list(self.state["rows"].get("collection") or [])
+        if not rows:
+            self._notice("先刷新清单", ["还没有分组，点「刷新清单」拉库。"])
+            return
+        groups = [{"prefix": r["prefix"], "ids": r.get("ids") or [],
+                   "count": r.get("count", 0), "sample": r.get("sample", "")}
+                  for r in rows if r.get("prefix") and r.get("ids")]
+        cs.update(phase="apply", msg=("正在重建合集…" if do_delete else "正在建立合集…"))
+        self.render()
+
+        def work():
+            try:
+                from core import collection as C
+                res = C.sync(self.settings, groups, do_delete=do_delete)
+                self.after(0, lambda: self._on_collection_sync(res))
+            except Exception as e:
+                self.after(0, lambda: self._on_collection_error("建合集失败：%s" % e))
+
+        import threading
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_collection_sync(self, res):
+        cs = self.state["collection"]
+        from core import collection as C
+        # 用最新状态覆盖行（保留 ids 供后续追加）
+        old = {r.get("prefix"): r for r in self.state["rows"].get("collection") or []}
+        newrows = []
+        for r in res.get("rows") or []:
+            base = dict(old.get(r.get("prefix")) or {})
+            base.update(r)
+            newrows.append(base)
+        if newrows:
+            self.state["rows"]["collection"] = newrows
+        cs.update(phase="idle", result=res, msg=C.summary_text(res))
+        self._log_line(C.summary_text(res), tag="collection")
+        self.render()
+
+    def _on_collection_error(self, msg):
+        self.state["collection"].update(phase="idle", msg=msg, result={})
+        self._log_line(msg, tag="collection", level="WARN")
         self.render()
 
     # ---------- 第 11 轮 · 封面页（刮削）

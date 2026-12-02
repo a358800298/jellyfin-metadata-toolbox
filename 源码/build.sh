@@ -14,7 +14,7 @@ PY_EXE="${CODEX_PY:-$HOME/.cache/codex-runtimes/codex-primary-runtime/dependenci
 DIST="${DIST_DIR:-dist-r13}"
 WORK="${WORK_DIR:-build-r13}"
 SPEC="Jellyfin工具箱-onefile.spec"
-EXE="$DIST/Jellyfin工具箱-v2.0.1.exe"
+EXE="$DIST/Jellyfin工具箱-v2.0.2.exe"
 
 if [ ! -f "$PY_EXE" ]; then
     echo "[FAIL] 找不到钉死的解释器：$PY_EXE"

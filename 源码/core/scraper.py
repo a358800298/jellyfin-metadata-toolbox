@@ -94,8 +94,9 @@ class ScrapeResult(dict):
 
 def new_result(item_id, code, status, **kw):
     out = ScrapeResult(item_id=str(item_id or ""), code=code or "",
-                       poster_path="", meta={}, source_name="", status=status,
-                       reason="", candidates=[], ext="", size=0, stage=STAGE_DONE)
+                       poster_path="", backdrop_path="", meta={}, source_name="",
+                       status=status, reason="", candidates=[], ext="", size=0,
+                       stage=STAGE_DONE)
     out.update(kw)
     return out
 
@@ -269,6 +270,30 @@ def _pick_list(payload):
     return []
 
 
+def _first_text(v):
+    """字段可能是字符串或数组（不同源口径不一）；只取第一条文本。
+
+    不在这里猜、不拼接：MetaTube 的 director/maker 本身就只有一个值，
+    别的源真给了数组，取第一条比拼成一坨更不容易写错。
+    """
+    if isinstance(v, (list, tuple)):
+        return str(v[0]).strip() if v else ""
+    return str(v or "").strip()
+
+
+def _iso_date(v):
+    """MetaTube release_date（YYYY-MM-DD）→ Jellyfin PremiereDate。
+
+    只认标准日期；非标准/空值返回空串，由上层跳过（宁缺毋滥，不猜日期）。
+    这里用纯字符串切分，不引入正则引擎（seg11 A1 红线：本文件不自建正则）。
+    """
+    s = str(v or "").strip()[:10]
+    if (len(s) == 10 and s[4:5] == "-" and s[7:8] == "-"
+            and s[:4].isdigit() and s[5:7].isdigit() and s[8:10].isdigit()):
+        return s + "T00:00:00.000Z"
+    return ""
+
+
 def _cand_from(raw, spec, code):
     """源返回的一条 → 标准候选 dict；番号对不上返回 None（宁缺毋滥）。"""
     if not isinstance(raw, dict):
@@ -313,6 +338,11 @@ def _cand_from(raw, spec, code):
         "tags": [str(t) for t in tags][:30],
         "runtime": runtime,
         "poster_url": str(raw.get(m.get("poster_url", "poster_url")) or "").strip(),
+        # 三项扩展字段：搜索结果没有，靠 detail_path 第二跳合并进 _raw 后才有。
+        # 取不到就是空串，绝不拿番号/标题冒充。
+        "director": _first_text(raw.get(m.get("director", "director"))),
+        "studio": _first_text(raw.get(m.get("studio", "maker"))),
+        "premiere_date": _iso_date(raw.get(m.get("premiere_date", "release_date"))),
     }
 
 
@@ -397,9 +427,15 @@ def _head_ext(path):
     return ""
 
 
-def _existing_poster(code, naming=None):
-    """同名海报是否已存在（任意扩展名）。默认不覆盖（红线 3）。"""
-    pattern = ((naming or {}).get("poster") or "{code}-poster.{ext}")
+def _existing_poster(code, naming=None, kind="poster"):
+    """同名图是否已存在（任意扩展名）。默认不覆盖（红线 3）。
+
+    kind=poster → 主图；kind=backdrop → 背景图。两套命名各自独立，
+    免得补 backdrop 时把主图当成「已存在」跳过。
+    """
+    key = "poster" if kind == "poster" else "backdrop"
+    fallback = "{code}-poster.{ext}" if kind == "poster" else "{code}-backdrop.{ext}"
+    pattern = ((naming or {}).get(key) or fallback)
     prefix = pattern.replace("{code}", code).split("{ext}")[0]
     try:
         for p in POSTERS_DIR.glob(prefix + "*"):
@@ -410,9 +446,12 @@ def _existing_poster(code, naming=None):
     return ""
 
 
-def _download_poster(opener, url, code, timeout, cancel_flag, naming=None, prog=None):
-    """下海报 → .part → 三重校验 → 原子改名。返回 (path, ext, size) 或抛 ScrapeError。"""
-    target_prefix = ((naming or {}).get("poster") or "{code}-poster.{ext}")
+def _download_poster(opener, url, code, timeout, cancel_flag, naming=None, prog=None,
+                     kind="poster"):
+    """下图 → .part → 三重校验 → 原子改名。返回 (path, ext, size) 或抛 ScrapeError。"""
+    key = "poster" if kind == "poster" else "backdrop"
+    fallback = "{code}-poster.{ext}" if kind == "poster" else "{code}-backdrop.{ext}"
+    target_prefix = ((naming or {}).get(key) or fallback)
     prefix = target_prefix.replace("{code}", code).split("{ext}")[0]
     try:
         POSTERS_DIR.mkdir(parents=True, exist_ok=True)
@@ -628,7 +667,8 @@ def scrape_one(item_id, code, sources=None, progress_cb=None, cancel_flag=None,
             # 详情拿不到就用手上这份（通常还有标题/演员/封面）
 
     meta = {k: cand.get(k) for k in ("title", "original_title", "overview", "year",
-                                     "actors", "tags", "runtime") if cand.get(k)}
+                                     "actors", "tags", "runtime", "director",
+                                     "studio", "premiere_date") if cand.get(k)}
     meta["code"] = norm
     # 「有没有元数据」只看真实字段，不看 code —— code 是每条都有的，
     # 拿它当判据会让「只有图、没有标题/简介」被误判成 OK（PARTIAL 就永远出不来）。
@@ -685,11 +725,28 @@ def scrape_one(item_id, code, sources=None, progress_cb=None, cancel_flag=None,
             if e.code == ZERO_BYTES:
                 zp = e.message
             continue                     # 坏图/超时 → 切下一个图源，不「图坏也写盘」
+        # ---- Backdrop（可选）：只有源清单显式配了 backdrop_path 才取，失败不影响主图状态。
+        # 不配就完全不多发一个请求 —— 老清单/测试源的行为逐字节不变。
+        backdrop_path = ""
+        burl = _ref_url(hit_spec, cand, "backdrop_path") if cand else ""
+        if burl:
+            try:
+                bpath, _bext, _bsize = _download_poster(
+                    build_opener(bool(hit_spec.get("no_proxy"))), burl, norm,
+                    timeout, cancel_flag, naming, None, kind="backdrop")
+                backdrop_path = bpath
+            except ScrapeError as e:
+                if e.code == CANCELLED:
+                    prog(STAGE_DONE, 1, 1, force=True)
+                    return new_result(item_id, norm, CANCELLED, meta=meta, reason=e.message)
+                # 背景图坏/404/超时 → 只当没拿到，绝不带累已成功的海报与元数据
+
         prog(STAGE_SAVE, 0, 1, force=True)
         prog(STAGE_SAVE, 1, 1, force=True)
         prog(STAGE_DONE, 1, 1, force=True)
         return new_result(item_id, norm, OK if has_meta else PARTIAL, poster_path=path,
-                          meta=meta, source_name=hit_src, ext=ext, size=size,
+                          backdrop_path=backdrop_path, meta=meta, source_name=hit_src,
+                          ext=ext, size=size,
                           reason="" if has_meta else "只有海报，没有元数据")
 
     prog(STAGE_DONE, 1, 1, force=True)

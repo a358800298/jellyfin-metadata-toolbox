@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-一键安装 / 修复 Jellyfin 的 MetaTube 插件（由 Jellyfin工具箱-v2.0.1.exe --_child 执行）。
+一键安装 / 修复 Jellyfin 的 MetaTube 插件（由 Jellyfin工具箱-v2.0.2.exe --_child 执行）。
 
 只做三件事：
   1. 下载 MetaTube 插件 zip（经本机代理）

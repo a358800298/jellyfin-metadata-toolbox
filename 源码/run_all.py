@@ -19,8 +19,10 @@
     test_translate_refresh 5 翻译清单独立刷新
     test_title_content_refresh 23 待翻按内容判定（含 OriginalTitle 标题）
     test_title_source_nofield 29 整段日文抽第一句 + 空写入不算成功
+    test_field_expansion  17  导演/厂商/完整日期/Backdrop（2026-12-02）
+    test_collection       30  按番号前缀建 Jellyfin 合集（2026-12-02）
     --------------------------------
-    合计           278
+    合计           325
 
 任一不过 → 非零退出（承红线 2：任一回退即打回，先修再打）。
 """
@@ -57,6 +59,10 @@ SUITES = [
      "待翻按内容判定"),
     ("test_title_source_nofield.py", "test_title_source_nofield", 29,
      "抽第一句与空写入失败"),
+    ("test_field_expansion.py", "test_field_expansion", 17,
+     "导演/厂商/完整日期/Backdrop 扩展"),
+    ("test_collection.py", "test_collection", 30,
+     "番号前缀分组建 Jellyfin 合集"),
 ]
 
 SUM_RE = re.compile(r"合计：\s*(\d+)\s*/\s*(\d+)")

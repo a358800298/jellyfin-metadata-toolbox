@@ -38,9 +38,10 @@ HIDDEN = [
     # 本项目（被 app.py / pages 延迟导入，或经 --_child 子脚本使用）
     "core", "core.pyexec", "core.adb", "core.backend", "core.checkpoint",
     "core.checksum", "core.cleanup", "core.downloader", "core.installer",
-    "core.logging_util", "core.model_check", "core.modes", "core.poster_meta",
-    "core.probe", "core.scanner", "core.scraper", "core.selftest", "core.translate",
-    "pages", "pages.common", "pages.cover", "pages.translate",
+    "core.collection", "core.logging_util", "core.model_check", "core.modes",
+    "core.poster_meta", "core.probe", "core.scanner", "core.scraper", "core.selftest",
+    "core.translate",
+    "pages", "pages.collection", "pages.common", "pages.cover", "pages.translate",
     "widgets", "widgets.consent", "widgets.deploy_dialog", "widgets.engine_fix",
     "widgets.engine_guide", "widgets.glass", "widgets.phone_deploy_wizard",
     "widgets.setup_wizard",

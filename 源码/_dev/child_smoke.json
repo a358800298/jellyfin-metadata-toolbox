@@ -1,0 +1,73 @@
+{
+ "argv": [],
+ "frozen": true,
+ "exe": "C:\\Users\\Administrator\\WorkBuddy\\2026-11-28-15-29-19\\_dev\\clean_env\\Jellyfin工具箱.exe",
+ "meipass": "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\_MEI000032f42",
+ "steps": [
+  [
+   "localappdata",
+   "C:/Users/Administrator/WorkBuddy/2026-11-28-15-29-19/_dev/clean_env/localappdata"
+  ],
+  [
+   "posters_dir",
+   "C:\\Users\\Administrator\\WorkBuddy\\2026-11-28-15-29-19\\_dev\\clean_env\\localappdata\\JellyfinToolbox\\posters"
+  ],
+  [
+   "asset_path",
+   "C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\_MEI000032f42\\assets\\scraper_sources.json"
+  ],
+  [
+   "sources_declared",
+   2
+  ],
+  [
+   "sources_usable",
+   [
+    [
+     "metatube-local",
+     "http://127.0.0.1:8080",
+     "2026-11-30"
+    ],
+    [
+     "metatube-public",
+     "https://metatube-server.hf.space",
+     "2026-11-30"
+    ]
+   ]
+  ],
+  [
+   "naming",
+   {
+    "dir": "posters",
+    "poster": "{code}-poster.{ext}"
+   }
+  ],
+  [
+   "backend_start",
+   {
+    "ok": true,
+    "how": "started",
+    "msg": "后端已启动并监听 127.0.0.1:8080（PID 6828）"
+   }
+  ],
+  [
+   "scrape",
+   {
+    "status": "OK",
+    "source": "metatube-local",
+    "poster": "C:\\Users\\Administrator\\WorkBuddy\\2026-11-28-15-29-19\\_dev\\clean_env\\localappdata\\JellyfinToolbox\\posters\\SSNI-667-poster.jpg",
+    "size": 42267,
+    "overview_len": 135,
+    "tags": [
+     "羞恥",
+     "巨乳",
+     "巨尻"
+    ],
+    "year": 2020,
+    "secs": 16.0
+   }
+  ]
+ ],
+ "poster_head": "ffd8ffdb",
+ "ok": true
+}

@@ -50,9 +50,13 @@ FIELD_MAP = {
     "actors": "People",
     "tags": "Genres",
     "runtime": "RunTimeTicks",
+    # 三项扩展：MetaTube detail 第二跳才给，取不到就是空、不写
+    "director": "People",
+    "studio": "Studios",
+    "premiere_date": "PremiereDate",
 }
 GET_FIELDS = ("Overview,Name,OriginalTitle,ProductionYear,Genres,People,"
-              "RunTimeTicks,ImageTags,Path")
+              "Studios,PremiereDate,RunTimeTicks,ImageTags,BackdropImageTags,Path")
 
 # ---------------------------------------------------------------- 第 13 轮 · 标题
 # 番号口径与 core/translate.guess_number、两个翻译脚本里的 NUM 是同一条正则，
@@ -208,10 +212,30 @@ def build_patch(meta, item, overwrite=()):
             patch["Genres"] = merged
 
     actors = [str(a).strip() for a in (meta.get("actors") or []) if str(a).strip()]
-    if actors and not (item.get("People") or []):
-        patch["People"] = [{"Name": a, "Type": "Actor"} for a in actors[:20]]
-    elif actors:
+    director = str(meta.get("director") or "").strip()
+    if (actors or director) and not (item.get("People") or []):
+        # People 原来为空才写：演员 + 导演一起写进去。
+        # 原来有人（哪怕只有一个演员）就整体不动 —— E3 红线：不能冲掉已有导演/演员。
+        people = [{"Name": a, "Type": "Actor"} for a in actors[:20]]
+        if director:
+            people.append({"Name": director, "Type": "Director"})
+        patch["People"] = people
+    elif (actors or director):
         skipped.append("People")
+
+    # 厂商 → Jellyfin Studios（数组对象，只补空、不覆盖）
+    studio = str(meta.get("studio") or "").strip()
+    if studio and not (item.get("Studios") or []):
+        patch["Studios"] = [{"Name": studio}]
+    elif studio:
+        skipped.append("Studios")
+
+    # 完整日期 → Jellyfin PremiereDate（ISO 8601，由 scraper 归一后传入）
+    premiere = str(meta.get("premiere_date") or "").strip()
+    if premiere and not item.get("PremiereDate"):
+        patch["PremiereDate"] = premiere
+    elif premiere:
+        skipped.append("PremiereDate")
 
     return patch, skipped
 
@@ -267,8 +291,9 @@ def server_version(cfg, timeout=5.0):
     return ver
 
 
-def upload_poster(cfg, item_id, poster_path, timeout=POSTER_TIMEOUT):
-    """挂 Primary 图，自动适配 Jellyfin 版本。
+def upload_poster(cfg, item_id, poster_path, timeout=POSTER_TIMEOUT,
+                  image_type="Primary"):
+    """挂图片，自动适配 Jellyfin 版本；默认 Primary，可传 Backdrop。
 
     口径（v12.4 实测 + 官方文档）：
       · 12.x / 10.9+：body = 纯 Base64 文本，Jellyfin 内部 FromBase64Transform 解码；
@@ -277,19 +302,20 @@ def upload_poster(cfg, item_id, poster_path, timeout=POSTER_TIMEOUT):
     这里 base64 优先、raw 兜底；成功后按 base URL 缓存，失败原因写全，便于界面直接看。
     """
     path = str(poster_path or "")
+    label = "海报" if image_type == "Primary" else image_type
     if not os.path.isfile(path):
-        return False, "海报文件不存在：%s" % path
+        return False, "%s文件不存在：%s" % (label, path)
     try:
         with open(path, "rb") as f:
             data = f.read()
     except Exception as e:
-        return False, "读海报失败：%s" % e
+        return False, "读%s失败：%s" % (label, e)
     if not data:
-        return False, "海报 0 字节，拒绝上传（0 字节守卫）"
+        return False, "%s 0 字节，拒绝上传（0 字节守卫）" % label
 
     ctype = mimetypes.guess_type(path)[0] or "image/jpeg"
     base = str(cfg.get("jellyfin_url") or "").rstrip("/")
-    url = _item_url(cfg, item_id, "/Images/Primary")
+    url = _item_url(cfg, item_id, "/Images/%s" % image_type)
     ver = server_version(cfg)
     vtext = ("Jellyfin %s" % ver) if ver else "Jellyfin（版本未读到）"
 
@@ -305,8 +331,8 @@ def upload_poster(cfg, item_id, poster_path, timeout=POSTER_TIMEOUT):
             with opener.open(req, timeout=timeout) as r:
                 r.read(1024)
             _UPLOAD_MODE_CACHE[base] = mode
-            return True, "%s · %s · /Items/%s/Images/Primary · %d 字节" % (
-                vtext, mode, item_id, len(data))
+            return True, "%s · %s · /Items/%s/Images/%s · %d 字节" % (
+                vtext, mode, item_id, image_type, len(data))
         except urllib.error.HTTPError as e:
             snippet = ""
             try:
@@ -320,16 +346,19 @@ def upload_poster(cfg, item_id, poster_path, timeout=POSTER_TIMEOUT):
         except Exception as e:
             attempts.append("%s→%s" % (mode, e))
 
-    return False, ("上传海报失败：%s · %s · %s；本地图 %d 字节 · %s"
-                   % (vtext, url, "；".join(attempts), len(data), path))
+    return False, ("上传图片失败（%s）：%s · %s · %s；本地图 %d 字节 · %s"
+                   % (image_type, vtext, url, "；".join(attempts), len(data), path))
 
 
-def write_back(cfg, item_id, meta, poster_path="", overwrite=(), allow_poster_overwrite=False):
+def write_back(cfg, item_id, meta, poster_path="", overwrite=(), allow_poster_overwrite=False,
+               backdrop_path=""):
     """把一条刮削结果写回 Jellyfin。
 
     返回 dict(ok, status, written, poster, reason, skipped)。
     status ∈ OK / PARTIAL / EXISTS_SKIP / NETWORK / NOT_FOUND
     永不抛 —— 失败只标本条态，不连坐（红线 2）。
+
+    backdrop_path 是可选背景图：失败只记原因，绝不连坐已成功的字段与主图。
     """
     if not item_id:
         return _result(False, SC.NOT_FOUND, reason="没有 ItemId，无法写回（不退化为模糊匹配）")
@@ -369,6 +398,19 @@ def write_back(cfg, item_id, meta, poster_path="", overwrite=(), allow_poster_ov
             else:
                 poster_state = SC.NETWORK
                 notes.append(msg)
+
+    # ---- Backdrop：可选，失败只记原因，不改字段/主图的成功状态
+    if backdrop_path:
+        btags = item.get("BackdropImageTags") or []
+        if btags and not allow_poster_overwrite:
+            notes.append("已有 Backdrop，未覆盖")
+        else:
+            bok, bmsg = upload_poster(cfg, item_id, backdrop_path,
+                                      image_type="Backdrop")
+            if bok:
+                written.append("BackdropImage")
+            else:
+                notes.append(bmsg)
 
     if written:
         status = SC.OK if poster_state in ("uploaded", SC.EXISTS_SKIP, "") else SC.PARTIAL

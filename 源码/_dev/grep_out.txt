@@ -1,0 +1,25 @@
+$ grep -rn "requests|urllib3" app_v05.py pages/ widgets/ core/
+  (无命中 · 0 处)
+
+$ grep -rn "subprocess|Popen|socket" app_v05.py pages/ widgets/
+  (无命中 · 0 处)
+
+$ grep -rn "subprocess" core/
+core/installer.py:26:import subprocess
+core/probe.py:20:import subprocess
+
+$ grep -rn "install_pc(" widgets/ pages/ app_v05.py
+widgets/deploy_dialog.py:6:PC ：detect_arch() → x64/unknown 走 install_pc() 静默装 → 探服务；
+widgets/deploy_dialog.py:619:        ok, msg = installer.install_pc(self.installer_path, self.target_dir,
+
+$ grep -n "ARM64 red line: guard before install" -A2 widgets/deploy_dialog.py
+592:        # 红线 1：ARM64 分支只弹窗 + 切模式，这里直接分流，绝不往下走安装
+593-        if self.arch == "arm64":
+594-            self._open_guide(arm=True)
+595-            return
+
+$ grep -n "TIMEOUT_ADB" core/probe.py
+47:TIMEOUT_ADB = 5.0       # 段 3 硬上限，不许调大
+
+$ grep -rn "installer.install_pc|Popen" (DeployGuide class region)
+  (无命中 · ARM64 分支不装东西)

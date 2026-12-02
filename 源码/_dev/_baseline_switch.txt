@@ -1,0 +1,31 @@
+>>> 第 8 轮模块自测（隔离目录）…
+>>> 第 9 轮验收 9 条（自带隔离）…
+>>> 日志与清理 7 条…
+>>> 谷歌落地三条…
+>>> 修订一/二 12 项…
+>>> --_child 分发（打包路径）…
+
+==============================================================================
+ E1        app.py 只做转发（无业务逻辑）                             PASS  38 行 / 1443 字节
+ E2        回滚源 app_v04_backup.py 与旧现役逐字节一致                PASS  md5 1563ce13… / 58094 字节
+ E3        打包 spec 仍指向 app.py（入口名未变）                      PASS  spec 未改
+ 8-1       四模式预检：phone/pc 放行、nas 拒、google 代理门禁            PASS  T1 四行符合预期
+ 8-2       ARM64 分支不触碰安装命令（红线 1）                          PASS  arm64 分支先 return，install_pc 在其后
+ 8-3       0 字节源导出：报错且删目标                                 PASS  T4
+ 8-4       手机 34 条 → PC 断点导入                              FAIL  T5
+ 8-5       pc / nas 共用同一断点，google 独立                      PASS  T6
+ 8-6       谷歌门禁：代理绿了才放行                                   PASS  T2
+ 8-7       调度真跑一次 PREVIEW rc=0                            PASS  T7
+ 8-8       耗时/ETA 兜底（无历史 → 40s/条基准）                       PASS  T8
+ 8-9       断点不进清理（清理保护名单）                                 PASS  见 9-7 / cleanup T5·T7
+ 9-1..9-6  自检隔离/模型口径/扫描 101·6·6·0/行替换/假番号/后端启停            FAIL  未解析到汇总
+ 9-7       清理：断点白名单 + 目录守卫 + 三档（7/7）                      PASS  test_cleanup_log
+ 9-8       谷歌：启动不弹、点切才弹、取消回退（8/8）                         PASS  test_landing
+ 9-9       修订一 can_start/can_scan + 修订二 日志目录（12/12）       PASS  test_rev12
+ E4        打包后 exe --_child 只跑脚本、不开 GUI（7/7）              PASS  entry_check
+ R1        模型只走 /api/tags，无人裸探 11434                      PASS  裸 TCP：无 | /api/tags：['app_v05.py', 'core/installer.py', 'core/probe.py', 'core/selftest.py', 'widgets/deploy_dialog.py']
+ R2        断点文件在清理保护名单内                                   PASS  overview_done / overview_done_google 均受保护
+ R3        断点互斥：pc 与 nas 同一文件、google 独立                   PASS  3 个断点文件
+ R4        谷歌落地值恒为 offline-phone                          PASS  landing_mode(google) = offline-phone
+==============================================================================
+合计：19 / 21 PASS

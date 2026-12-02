@@ -1,0 +1,51 @@
+$ grep -rn "subprocess" core/ app_v05.py pages/ widgets/
+  core/adb.py:19:import subprocess
+  core/adb.py:42:        p = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+  core/adb.py:47:    except subprocess.TimeoutExpired:
+  core/adb.py:56:    return subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+  core/installer.py:26:import subprocess
+  core/installer.py:163:    /v"/qn INSTALLDIR=\\"...\\"" 都依赖精确的引号形态，交给 subprocess.list2cmdline
+  core/installer.py:183:_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+  core/installer.py:188:        subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)],
+  core/installer.py:189:                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+  core/installer.py:224:        proc = subprocess.Popen(cmdline, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+  core/installer.py:278:        subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+  core/probe.py:20:import subprocess
+  core/probe.py:353:            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+  core/probe.py:355:            p = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+  core/probe.py:363:        except subprocess.TimeoutExpired:
+  core/pyexec.py:17:import subprocess
+  core/pyexec.py:48:    return subprocess.Popen(
+  core/pyexec.py:50:        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+  core/pyexec.py:51:        stdin=subprocess.DEVNULL,
+  core/translate.py:29:import subprocess
+  core/translate.py:287:                    subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"],
+  core/translate.py:288:                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+
+$ sed -n "/^class DeployGuide/,/^class NoteDialog/p" widgets/deploy_dialog.py | grep -E "install_pc|Popen|subprocess"
+  (无命中 · 0 处)
+
+$ grep -rn "install_pc(" widgets/ app_v05.py pages/
+  widgets/deploy_dialog.py:6:PC ：detect_arch() → x64/unknown 走 install_pc() 静默装 → 探服务；
+  widgets/deploy_dialog.py:622:        ok, msg = installer.install_pc(self.installer_path, self.target_dir,
+
+$ grep -rnE "requests|urllib3|http.client|socket\." core/ app_v05.py pages/ widgets/
+  core/probe.py:148:        with socket.create_connection((host, int(port)), timeout=timeout):
+
+$ grep -rn "urllib.request" core/ app_v05.py pages/ widgets/
+  core/probe.py:24:import urllib.request
+  core/probe.py:161:        req = urllib.request.Request(url, headers={"User-Agent": "jellyfin-toolbox/0.5"})
+  core/probe.py:162:        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+  core/translate.py:90:        import urllib.request
+  core/translate.py:91:        req = urllib.request.Request(url, headers=headers)
+  core/translate.py:92:        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+$ grep -rnE "open\(.*[\x27\"]w" core/ app_v05.py pages/ widgets/
+  core/checkpoint.py:173:        with open(tmp, "w", encoding="utf-8") as f:
+  core/checkpoint.py:208:        with open(local, "w", encoding="utf-8", newline="\n") as f:
+  core/checkpoint.py:360:    with open(zero, "w", encoding="utf-8") as f:
+  core/checkpoint.py:363:    with open(dst, "w", encoding="utf-8") as f:
+  core/probe.py:110:        with open(tmp, "w", encoding="utf-8") as f:
+  core/pyexec.py:69:        sys.stdout = io.TextIOWrapper(open(1, "wb", buffering=0),
+  core/pyexec.py:72:        sys.stderr = io.TextIOWrapper(open(2, "wb", buffering=0),
+  core/translate.py:427:        with open(path, "w", encoding="utf-8") as f:

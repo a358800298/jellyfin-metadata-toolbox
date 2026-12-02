@@ -1,0 +1,33 @@
+隔离目录： C:\Users\ADMINI~1\AppData\Local\Temp\jf-acc9-58iq9y90
+真实断点：C:\Users\Administrator\AppData\Local\JellyfinToolbox\data\overview_done.json（只读复制）
+
+======================================================================
+ 验收 1 · 断手机：只有手机项变黄，其余四项字节级不变
+======================================================================
+  基线： {'backend': 'off', 'phone': 'ok', 'proxy': 'ok', 'model': 'off', 'deps': 'ok'} | 汇总 unavailable
+  造态后： {'backend': 'off', 'phone': 'warn', 'proxy': 'ok', 'model': 'off', 'deps': 'ok'} | 汇总 unavailable
+  变化的项： ['phone']
+
+======================================================================
+ 验收 3 · 扫描口径：扫描计数与 Jellyfin 库自身计数一致（不看死数字）
+======================================================================
+   断点异常（0 字节 · 断点损坏）：已完成数不可信，请重新导入或确认后重翻
+   空简介 = 48 | 新增 = 0
+   API 口径：库内 100 / 含日文 7（库会变，断言只认「两边一致」）
+
+======================================================================
+ 验收 4 · 清一条断点后重扫：待处理 +1，行带 ItemId、字段齐全
+======================================================================
+Traceback (most recent call last):
+  File "C:\Users\Administrator\WorkBuddy\2026-11-28-15-29-19\_dev\test_seg9_accept.py", line 104, in <module>
+    ids = json.loads(raw.decode("utf-8"))
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\json\__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\json\decoder.py", line 338, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Administrator\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\json\decoder.py", line 356, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)

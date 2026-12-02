@@ -52,7 +52,7 @@ exe = EXE(
     a.datas,
     [],
     exclude_binaries=False,
-    name="Jellyfin工具箱-v2.0.1",
+    name="Jellyfin工具箱-v2.0.2",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
