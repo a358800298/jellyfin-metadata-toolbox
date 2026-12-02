@@ -2,7 +2,7 @@
 chcp 65001 >nul
 setlocal
 set ADB=C:\platform-tools\adb.exe
-if "%PHONE%"=="" set PHONE=127.0.0.1:5555
+set PHONE=192.168.0.145:5555
 
 echo ============================================
 echo   Batch apply - translation into Jellyfin

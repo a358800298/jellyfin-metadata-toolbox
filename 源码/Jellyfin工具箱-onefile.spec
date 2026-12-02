@@ -1,34 +1,41 @@
 # -*- mode: python ; coding: utf-8 -*-
-# onefile 单文件 spec：所有路径相对本文件，便于在任何目录构建。
-# 后端 metatube-server 需自行放到 backend/ 目录；未放置时可构建出壳，
-# 步骤 2 会提示缺少后端文件。
-import os as _os
-_ROOT = SPECPATH  # PyInstaller 内置：spec 所在目录
+"""Jellyfin 工具箱 · onefile 打包规格（第 12 轮固化 · 交付主产物）
 
-def _p(rel):
-    return _os.path.join(_ROOT, rel.replace('/', _os.sep))
+约束（承第 12 轮段 2）：
+  · 入口 app.py 不动（只做转发；md5 57c585ec47c67eb940fd262cc27d2a3c）；
+  · 全部路径由 spec 自身位置推导，**禁止硬编码 D:\\ 或本机用户名**；
+  · datas 带全 assets/（含已填真源的 scraper_sources.json）与 scripts/；
+  · 第三方二进制取自仓库内 backend/，不依赖构建机上的旧版目录；
+  · hiddenimports / datas 清单在 _spec_common.py，两个 spec 共用一份。
+"""
 
-_BACKEND = _p('backend/metatube-server-windows-amd64.exe')
-_BINARIES = [(_BACKEND, 'backend')] if _os.path.exists(_BACKEND) else []
+import os
+import sys
+
+try:
+    HERE = os.path.dirname(os.path.abspath(SPEC))          # noqa: F821
+except Exception:
+    HERE = os.path.dirname(os.path.abspath(__file__))
+
+sys.path.insert(0, HERE)
+from _spec_common import DATA_FILES, HIDDEN                # noqa: E402
+
+BACKEND_EXE = os.path.join(HERE, "backend", "metatube-server-windows-amd64.exe")
+if not os.path.exists(BACKEND_EXE):
+    raise SystemExit(
+        "缺少第三方二进制：%s\n"
+        "请把 metatube-server-windows-amd64.exe 放到 backend\\ 下"
+        "（版本与 SHA-256 见 backend\\README.md）。" % BACKEND_EXE
+    )
+
+datas = [(os.path.join(HERE, src), dst) for src, dst in DATA_FILES]
 
 a = Analysis(
-    [_p('app.py')],
-    pathex=[],
-    binaries=_BINARIES,
-    datas=[
-        (_p('scripts'), 'scripts'),
-        (_p('steps_config.json'), '.'),
-        (_p('error_codes.py'), '.'),
-        (_p('paths.py'), '.'),
-        (_p('check_env.py'), '.'),
-        (_p('scan_new.py'), '.'),
-        (_p('google_overview.py'), '.'),
-        (_p('discover_jellyfin.py'), '.'),
-        (_p('cacert.pem'), '.'),
-    ],
-    hiddenimports=['tkinter', 'subprocess', 'requests', 'json', 're', 'queue', 'threading',
-                   'urllib.request', 'urllib.error', 'ctypes', 'socket', 'shutil',
-                   'tkinter.ttk', 'tkinter.filedialog', 'tkinter.messagebox', 'ssl', 'http.client'],
+    [os.path.join(HERE, "app.py")],
+    pathex=[HERE],
+    binaries=[(BACKEND_EXE, "backend")],
+    datas=datas,
+    hiddenimports=HIDDEN,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -45,7 +52,7 @@ exe = EXE(
     a.datas,
     [],
     exclude_binaries=False,
-    name='Jellyfin工具箱',
+    name="Jellyfin工具箱-v2.0.1",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -56,5 +63,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=[_p('app.ico')],
+    icon=[os.path.join(HERE, "app.ico")],
 )

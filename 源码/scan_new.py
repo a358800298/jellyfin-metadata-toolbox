@@ -34,6 +34,18 @@ except ImportError:
 setup_console()
 
 # ---- 番号提取：直接复用 batch_scrape.extract_number，不重写规则 ----
+def _settings_token():
+    """真实 token 只从运行时配置/环境变量读，不随包分发（第 12 轮段 4 第 7 条）。"""
+    try:
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(
+            os.path.expanduser("~"), "AppData", "Local")
+        p = os.path.join(base, "JellyfinToolbox", "config", "user_settings.json")
+        with open(p, encoding="utf-8") as f:
+            return (json.load(f).get("jellyfin_token") or "")
+    except Exception:
+        return ""
+
+
 def _load_extract_number():
     # 打包后 batch_scrape.py 在 _MEIPASS/scripts\，自检/扫描脚本在根；
     # 不依赖 D:\metatube
@@ -60,8 +72,8 @@ CN = re.compile(r"[\u4e00-\u9fa5]")
 KANA = re.compile(r"[\u3040-\u30ff]")
 
 DEFAULT_SETTINGS = {
-    "jellyfin_url": "",
-    "jellyfin_token": "",
+    "jellyfin_url": "http://192.168.0.145:8096",
+    "jellyfin_token": _settings_token(),
     "library_id": "",  # 留空则按任务书 URL 不带 ParentId 扫全库
 }
 

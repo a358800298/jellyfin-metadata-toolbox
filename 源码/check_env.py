@@ -26,9 +26,9 @@ except ImportError:
 setup_console()
 
 DEFAULT_SETTINGS = {
-    "jellyfin_url": "",
+    "jellyfin_url": "http://192.168.0.145:8096",
     "adb_path": r"C:\platform-tools\adb.exe",
-    "phone_adb": "",
+    "phone_adb": "192.168.0.145:5555",
     "proxy_host": "127.0.0.1",
     "proxy_port": 7897,
     "backend_port": 8080,

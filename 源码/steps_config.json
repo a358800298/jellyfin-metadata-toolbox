@@ -2,6 +2,7 @@
   "schema_version": "1.0",
   "generated_for": "JellyfinToolbox",
   "description": "步骤表唯一数据源。GUI 只读本文件，不得把步骤逻辑硬编码进界面代码。",
+
   "runtime": {
     "app_dir_env": "LOCALAPPDATA",
     "app_dir_name": "JellyfinToolbox",
@@ -18,11 +19,12 @@
       "overview_report_google": "data/overview_report_google.json"
     }
   },
+
   "defaults": {
-    "jellyfin_url": "",
+    "jellyfin_url": "http://192.168.0.145:8096",
     "jellyfin_token_from": "user_settings.jellyfin_token",
-    "library_id": "",
-    "phone_adb": "",
+    "library_id": "2ee13988968248b1ba82ae48088bd2b0",
+    "phone_adb": "192.168.0.145:5555",
     "adb_path": "C:\\platform-tools\\adb.exe",
     "proxy_host": "127.0.0.1",
     "proxy_port": 7897,
@@ -30,10 +32,12 @@
     "llama_port": 11434,
     "llama_model": "qwen2.5-1.5b",
     "jellyfin_token": "",
+    "jellyfin_token_source": "运行时读 config/user_settings.json；亦可用环境变量 JELLYFIN_TOKEN 覆盖（不随包分发）",
     "google_translate_url": "https://translate.googleapis.com/translate_a/single",
     "google_proxy": "http://127.0.0.1:7897",
     "backend_source_resource": "metatube-server-windows-amd64.exe"
   },
+
   "translation_providers": {
     "default": "offline",
     "setting_key": "translate_provider",
@@ -54,86 +58,41 @@
     },
     "rule": "默认离线；只有用户在界面显式选择 google 才走在线机翻，且步骤 8 仍需显式确认。"
   },
+
   "item_classes": {
     "_note": "scan_new.py 输出的 A/B/C/D/E 分类。B/C 为可执行分支，其余为说明性分类。",
-    "A": {
-      "name": "本次新增",
-      "desc": "快照中不存在的新片，需刮标题+封面+简介",
-      "branch": null,
-      "steps": []
-    },
-    "B": {
-      "name": "待补封面",
-      "desc": "缺 Primary 封面且有可识别番号",
-      "branch": "cover",
-      "steps": [
-        "3",
-        "4",
-        "5"
-      ]
-    },
-    "C": {
-      "name": "待翻译简介",
-      "desc": "Overview 含日文假名，可用手机离线或谷歌机翻（界面选择）",
-      "branch": "overview",
-      "steps": [
-        "6",
-        "7",
-        "8"
-      ]
-    },
-    "D": {
-      "name": "空简介待刮削",
-      "desc": "Overview 为空，本地模型不翻译，需先刮削",
-      "branch": null,
-      "steps": [],
-      "reason": "empty_overview"
-    },
-    "E": {
-      "name": "已完成",
-      "desc": "中文标题+封面+中文简介三项齐全，折叠计数不处理",
-      "branch": null,
-      "steps": []
-    }
+    "A": { "name": "本次新增", "desc": "快照中不存在的新片，需刮标题+封面+简介", "branch": null, "steps": [] },
+    "B": { "name": "待补封面", "desc": "缺 Primary 封面且有可识别番号", "branch": "cover", "steps": ["3", "4", "5"] },
+    "C": { "name": "待翻译简介", "desc": "Overview 含日文假名，可用手机离线或谷歌机翻（界面选择）", "branch": "overview", "steps": ["6", "7", "8"] },
+    "D": { "name": "空简介待刮削", "desc": "Overview 为空，本地模型不翻译，需先刮削", "branch": null, "steps": [], "reason": "empty_overview" },
+    "E": { "name": "已完成", "desc": "中文标题+封面+中文简介三项齐全，折叠计数不处理", "branch": null, "steps": [] }
   },
+
   "gating": {
     "scan_required_message": "请先扫描",
-    "scan_required_steps": [
-      "3",
-      "4",
-      "5",
-      "6",
-      "7",
-      "8"
-    ],
+    "scan_required_steps": ["3", "4", "5", "6", "7", "8"],
     "rule": "scan_new.py 未成功写出 new_items.json 前，步骤 3~8 全部置灰不可点击。"
   },
+
   "branches": {
     "cover": {
       "name": "封面补齐",
       "class": "B",
-      "steps": [
-        "3",
-        "4",
-        "5"
-      ],
+      "steps": ["3", "4", "5"],
       "skip_if_class_empty": "B",
       "skip_message": "B 类为空，跳过封面支线"
     },
     "overview": {
       "name": "简介翻译",
       "class": "C",
-      "steps": [
-        "6",
-        "7",
-        "8"
-      ],
+      "steps": ["6", "7", "8"],
       "skip_if_class_empty": "C",
       "skip_message": "C 类为空，跳过翻译支线"
     },
     "independent": true,
     "independent_note": "两条支线互不依赖；允许只跑封面或只跑翻译。"
   },
+
   "steps": [
     {
       "id": "1",
@@ -149,35 +108,11 @@
       "enabled_by_default": true,
       "confirm_before_run": false,
       "checks": [
-        {
-          "key": "adb",
-          "target": "{adb_path}",
-          "hint_key": 9009
-        },
-        {
-          "key": "phone_8096",
-          "target": "{jellyfin_url}",
-          "hint": "确认手机容器与 Jellyfin 在运行"
-        },
-        {
-          "key": "proxy_7897",
-          "target": "http://{proxy_host}:{proxy_port}",
-          "hint_key": "proxy"
-        },
-        {
-          "key": "backend_8080",
-          "target": "http://127.0.0.1:{backend_port}",
-          "hint_key": 2,
-          "optional": true,
-          "note": "未启动属正常，由步骤2 处理"
-        },
-        {
-          "key": "llama_11434",
-          "target": "容器内 127.0.0.1:{llama_port}",
-          "hint_key": "llama_timeout",
-          "optional": true,
-          "note": "按需启停，未启动属正常"
-        }
+        { "key": "adb", "target": "{adb_path}", "hint_key": 9009 },
+        { "key": "phone_8096", "target": "{jellyfin_url}", "hint": "确认手机容器与 Jellyfin 在运行" },
+        { "key": "proxy_7897", "target": "http://{proxy_host}:{proxy_port}", "hint_key": "proxy" },
+        { "key": "backend_8080", "target": "http://127.0.0.1:{backend_port}", "hint_key": 2, "optional": true, "note": "未启动属正常，由步骤2 处理" },
+        { "key": "llama_11434", "target": "容器内 127.0.0.1:{llama_port}", "hint_key": "llama_timeout", "optional": true, "note": "按需启停，未启动属正常" }
       ],
       "description": "检查 adb、手机 8096、代理 7897、后端 8080、容器内 llama 11434。adb 的 connect 与请求必须写在同一调用内。",
       "on_error": "按 error_codes.py 的 lookup() 给出建议"
@@ -188,29 +123,15 @@
       "name": "增量扫描",
       "kind": "python",
       "resource": "scan_new.py",
-      "args": [
-        "--snapshot",
-        "{snapshot}",
-        "--out",
-        "{new_items}"
-      ],
+      "args": ["--snapshot", "{snapshot}", "--out", "{new_items}"],
       "timeout_sec": 180,
       "branch": "common",
       "require_scan": false,
       "skip_if": null,
       "enabled_by_default": true,
       "confirm_before_run": false,
-      "writes": [
-        "data/snapshot.json",
-        "data/new_items.json"
-      ],
-      "output_classes": [
-        "A",
-        "B",
-        "C",
-        "D",
-        "E"
-      ],
+      "writes": ["data/snapshot.json", "data/new_items.json"],
+      "output_classes": ["A", "B", "C", "D", "E"],
       "description": "对比快照，输出 new_items.json（A/B/C/D/E 五类）。成功后解锁步骤 3~8。"
     },
     {
@@ -222,21 +143,13 @@
       "resource": "{backend_source_resource}",
       "target": "{backend_exe}",
       "version_marker": "{backend_version}",
-      "args": [
-        "-dsn",
-        "metatube.db",
-        "-port",
-        "{backend_port}"
-      ],
+      "args": ["-dsn", "metatube.db", "-port", "{backend_port}"],
       "env": {
         "HTTP_PROXY": "http://{proxy_host}:{proxy_port}",
         "HTTPS_PROXY": "http://{proxy_host}:{proxy_port}",
         "NO_PROXY": "localhost,127.0.0.1,192.168.0.0/16"
       },
-      "env_remove_case_variant": [
-        "http_proxy",
-        "https_proxy"
-      ],
+      "env_remove_case_variant": ["http_proxy", "https_proxy"],
       "reuse_if_port_open": true,
       "timeout_sec": 120,
       "branch": "common",
@@ -245,11 +158,7 @@
       "enabled_by_default": true,
       "confirm_before_run": false,
       "description": "从 exe 内释放 metatube-server 到 %LOCALAPPDATA%\\JellyfinToolbox\\backend，注入代理环境变量后启动；8080 已被占用则直接复用，不重复启动。禁止 schtasks / WMI / New-NetFirewallRule。",
-      "on_error": {
-        "5": "右键以管理员身份运行",
-        "2": "netstat -ano | findstr 8080",
-        "proxy": "Clash 切日本 Tokyo 节点后重开后端"
-      }
+      "on_error": { "5": "右键以管理员身份运行", "2": "netstat -ano | findstr 8080", "proxy": "Clash 切日本 Tokyo 节点后重开后端" }
     },
     {
       "id": "3",
@@ -261,9 +170,7 @@
       "timeout_sec": 180,
       "branch": "cover",
       "require_scan": true,
-      "skip_if": {
-        "new_items_class_empty": "B"
-      },
+      "skip_if": { "new_items_class_empty": "B" },
       "skip_message": "B 类为空，跳过封面支线",
       "enabled_by_default": true,
       "confirm_before_run": false,
@@ -279,9 +186,7 @@
       "timeout_sec": 900,
       "branch": "cover",
       "require_scan": true,
-      "skip_if": {
-        "new_items_class_empty": "B"
-      },
+      "skip_if": { "new_items_class_empty": "B" },
       "skip_message": "B 类为空，跳过封面支线",
       "enabled_by_default": true,
       "confirm_before_run": true,
@@ -297,9 +202,7 @@
       "timeout_sec": 7200,
       "branch": "cover",
       "require_scan": true,
-      "skip_if": {
-        "new_items_class_empty": "B"
-      },
+      "skip_if": { "new_items_class_empty": "B" },
       "skip_message": "B 类为空，跳过封面支线",
       "enabled_by_default": false,
       "confirm_before_run": true,
@@ -315,9 +218,7 @@
       "timeout_sec": 180,
       "branch": "overview",
       "require_scan": true,
-      "skip_if": {
-        "new_items_class_empty": "C"
-      },
+      "skip_if": { "new_items_class_empty": "C" },
       "skip_message": "C 类为空，跳过翻译支线",
       "enabled_by_default": true,
       "confirm_before_run": false,
@@ -333,9 +234,7 @@
       "timeout_sec": 180,
       "branch": "overview",
       "require_scan": true,
-      "skip_if": {
-        "new_items_class_empty": "C"
-      },
+      "skip_if": { "new_items_class_empty": "C" },
       "skip_message": "C 类为空，跳过翻译支线",
       "enabled_by_default": true,
       "confirm_before_run": false,
@@ -343,10 +242,7 @@
       "overridable_arg": "--chars 10",
       "args_by_engine": {
         "offline": [],
-        "google": [
-          "--chars",
-          "10"
-        ]
+        "google": ["--chars", "10"]
       }
     },
     {
@@ -359,22 +255,16 @@
       "timeout_sec": 7200,
       "branch": "overview",
       "require_scan": true,
-      "skip_if": {
-        "new_items_class_empty": "C"
-      },
+      "skip_if": { "new_items_class_empty": "C" },
       "skip_message": "C 类为空，跳过翻译支线",
       "enabled_by_default": false,
       "confirm_before_run": true,
       "description": "全量写入。按界面所选引擎执行：手机离线约 1~1.5 小时，谷歌机翻较快但需联网外发；两者都支持断点续传。绝不自动执行，需用户显式确认。",
       "args_by_engine": {
         "offline": [],
-        "google": [
-          "--apply"
-        ]
+        "google": ["--apply"]
       },
-      "on_error": {
-        "empty_overview": "49 条空简介需先刮削，属预期，不翻译"
-      }
+      "on_error": { "empty_overview": "49 条空简介需先刮削，属预期，不翻译" }
     },
     {
       "id": "9",
@@ -394,6 +284,7 @@
       "description": "打开 data/overview_report.json 并提示 Ctrl+F5 强刷。"
     }
   ],
+
   "hard_rules": [
     "adb 的 connect 与请求必须写在同一调用内",
     "所有 bat 必须纯 ASCII 提示 + goto 跳转 + CRLF；禁止中文 + 多行 if (...) 括号块",

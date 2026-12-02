@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-一键安装 / 修复 Jellyfin 的 MetaTube 插件（由 Jellyfin工具箱.exe --_child 执行）。
+一键安装 / 修复 Jellyfin 的 MetaTube 插件（由 Jellyfin工具箱-v2.0.1.exe --_child 执行）。
 
 只做三件事：
   1. 下载 MetaTube 插件 zip（经本机代理）
@@ -28,8 +28,8 @@ except Exception:
     pass
 
 ADB = os.environ.get("JELLYFIN_TOOLBOX_ADB", r"C:\platform-tools\adb.exe")
-PHONE = os.environ.get("JELLYFIN_TOOLBOX_PHONE", "")
-JF = os.environ.get("JELLYFIN_TOOLBOX_URL", "").rstrip("/")
+PHONE = os.environ.get("JELLYFIN_TOOLBOX_PHONE", "192.168.0.145:5555")
+JF = os.environ.get("JELLYFIN_TOOLBOX_URL", "http://192.168.0.145:8096").rstrip("/")
 PLUGIN_VER = os.environ.get("JELLYFIN_TOOLBOX_PLUGIN_VER", "2025.1102.2200.0")
 PLUGIN_URL = (
     "https://github.com/metatube-community/jellyfin-plugin-metatube/releases/download/"
@@ -191,7 +191,7 @@ def main():
     log("安装 / 修复 MetaTube 插件（版本 %s）" % PLUGIN_VER)
     log("=" * 64)
 
-    pc_ip = detect_pc_ip(os.environ.get("JELLYFIN_TOOLBOX_HOST", ""))
+    pc_ip = detect_pc_ip("192.168.0.145")
     server = "http://%s:8080" % pc_ip
     log("电脑局域网 IP：%s" % pc_ip)
     log("插件 Server 将设为：%s" % server)

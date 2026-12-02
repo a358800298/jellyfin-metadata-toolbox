@@ -21,9 +21,22 @@ import urllib.error
 # 后端/服务地址可通过环境变量覆盖；默认本机 127.0.0.1:8080，
 # 这样拷到任意 Windows 机器、后端随 exe 在本机启动后可直接用，不依赖固定 IP。
 import os as _os
-JELLYFIN = _os.environ.get("JELLYFIN_TOOLBOX_URL", "")
-TOKEN    = _os.environ.get("JELLYFIN_TOOLBOX_TOKEN", "")
-LIBRARY  = _os.environ.get("JELLYFIN_TOOLBOX_LIB", "")
+
+
+def _settings_token():
+    """真实 token 只从运行时配置/环境变量读，不随包分发（第 12 轮段 4 第 7 条）。"""
+    try:
+        base = _os.environ.get("LOCALAPPDATA") or os.path.join(
+            _os.path.expanduser("~"), "AppData", "Local")
+        p = _os.path.join(base, "JellyfinToolbox", "config", "user_settings.json")
+        with open(p, encoding="utf-8") as f:
+            return (json.load(f).get("jellyfin_token") or "")
+    except Exception:
+        return ""
+
+JELLYFIN = _os.environ.get("JELLYFIN_TOOLBOX_URL", "http://192.168.0.145:8096")
+TOKEN    = _os.environ.get("JELLYFIN_TOOLBOX_TOKEN", "") or _settings_token()
+LIBRARY  = _os.environ.get("JELLYFIN_TOOLBOX_LIB", "2ee13988968248b1ba82ae48088bd2b0")
 SERVER   = _os.environ.get("JELLYFIN_METATUBE_URL", "http://127.0.0.1:8080")
 
 # 国产 / 自制编号：任何刮削站都不收录，直接跳过

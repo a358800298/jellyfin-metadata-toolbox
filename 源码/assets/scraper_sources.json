@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "updated_at": "2026-11-30",
+  "note": "源由旧版迁移，不是猜的：本地源 = 旧版随包后端（D:\\metatube\\cfg_local.json 的 Server、START-METATUBE.cmd 启动的 metatube-server），公共源 = 旧版插件配置（mt_config_final.json / cfg_new.json 的 Server）。verified_at 是实测日期；为空 = 该源不参与刮削。删掉本文件则刮削降级为手动，其余功能不受影响。",
+  "naming": {
+    "dir": "posters",
+    "poster": "{code}-poster.{ext}"
+  },
+  "timeout": 20,
+  "max_candidates": 8,
+  "meta_sources": [
+    {
+      "name": "metatube-local",
+      "base_url": "http://127.0.0.1:8080",
+      "search_path": "/v1/movies/search?q={code}",
+      "detail_path": "/v1/movies/{provider}/{id}",
+      "poster_path": "/v1/images/primary/{provider}/{id}",
+      "no_proxy": true,
+      "priority": 1,
+      "verified_at": "2026-11-30",
+      "map": {
+        "title": "title",
+        "original_title": "title",
+        "overview": "summary",
+        "year": "release_date",
+        "actors": "actors",
+        "tags": "genres",
+        "runtime": "runtime",
+        "poster_url": "cover_url"
+      },
+      "source_of": "迁移自旧版本 D:\\metatube\\cfg_local.json（Server=http://192.168.0.8:8080 的本机形态）+ START-METATUBE.cmd；二进制为随包的 backend/metatube-server.exe",
+      "note": "厂商自带的 metatube-server（30 个 provider，实际命中 FANZA）。搜索只给概要，简介/类型/时长靠 detail_path 第二跳；主图由后端代取（源站 dmm 本机直连不通，只有后端带代理才通）。该源在本机 127.0.0.1，必须断代理。"
+    },
+    {
+      "name": "metatube-public",
+      "base_url": "https://metatube-server.hf.space",
+      "search_path": "/v1/movies/search?q={code}",
+      "detail_path": "/v1/movies/{provider}/{id}",
+      "poster_path": "/v1/images/primary/{provider}/{id}",
+      "no_proxy": false,
+      "priority": 2,
+      "verified_at": "2026-11-30",
+      "map": {
+        "title": "title",
+        "original_title": "title",
+        "overview": "summary",
+        "year": "release_date",
+        "actors": "actors",
+        "tags": "genres",
+        "runtime": "runtime",
+        "poster_url": "cover_url"
+      },
+      "source_of": "迁移自旧版本 D:\\metatube\\cfg_new.json 与 2026-11-28-08-13-35\\mt_config_final.json（Server=https://metatube-server.hf.space/）",
+      "note": "公共镜像，免代理直连可用，但实测只有 JAV321 通（FANZA 返回 500、JavBus 404），且 JAV321 不给简介/类型/时长 —— 只能补标题+演员+年份+封面，属兜底源。"
+    }
+  ],
+  "poster_sources": [],
+  "poster_note": "主图由 meta_sources 的 poster_path 同源代取，无需单独图源；留空数组是刻意的，出现独立图站再填。"
+}

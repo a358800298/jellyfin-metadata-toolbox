@@ -1,0 +1,15 @@
+{
+  "default": "0.40.19",
+  "updated_at": "2026-11-29",
+  "note": "sha256 必须是对官方安装包实测得到的 64 位十六进制；留空 = 未校验 = 禁止自动下载（红线 3）。填法：python scripts/fill_manifest.py",
+  "versions": {
+    "0.40.19": {
+      "url": "https://github.com/ollama/ollama/releases/download/v0.40.19/OllamaSetup.exe",
+      "alt_url": "https://ollama.com/download/OllamaSetup.exe",
+      "sha256": "8b5714e2516809bd8b95d136d42846df2d98b87df514cd5508eb69b5e5f43143",
+      "size": 1953925384,
+      "source": "官方 GitHub Release v0.40.19（HEAD 实测 size=1953925384，与 ollama.com/download 同一 ETag 0x8DF4CCA0EF0BB19）",
+      "verified_at": "2026-11-29"
+    }
+  }
+}

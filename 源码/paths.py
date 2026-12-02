@@ -38,6 +38,7 @@ BACKEND_DIR = APP_DIR / "backend"
 DATA_DIR = APP_DIR / "data"
 LOGS_DIR = APP_DIR / "logs"
 CONFIG_DIR = APP_DIR / "config"
+POSTERS_DIR = APP_DIR / "posters"      # 第 11 轮：刮削海报落盘目录（{番号}-poster.{ext}）
 
 BACKEND_EXE = BACKEND_DIR / BACKEND_DST_NAME
 BACKEND_VERSION = BACKEND_DIR / VERSION_NAME
@@ -66,7 +67,7 @@ RUNTIME_FILES = {
 
 def ensure_runtime_dirs():
     """首次启动创建全部运行时子目录。"""
-    for d in (APP_DIR, BACKEND_DIR, DATA_DIR, LOGS_DIR, CONFIG_DIR):
+    for d in (APP_DIR, BACKEND_DIR, DATA_DIR, LOGS_DIR, CONFIG_DIR, POSTERS_DIR):
         d.mkdir(parents=True, exist_ok=True)
     return APP_DIR
 
@@ -146,6 +147,58 @@ def ensure_backend(force=False):
         BACKEND_VERSION.write_text(fp, encoding="ascii")
 
     return BACKEND_EXE
+
+
+# ---------------- 打包后 HTTPS 修复（第 9 轮 6/6：从 v0.4 app.py 原样搬来） ----------------
+def install_https_support():
+    """打包后修复 urllib 的 HTTPS 初始化（GUI 主进程与 --_child 子进程都要用）。
+
+    --windowed 打包后 ssl.create_default_context() 会抛 FileNotFoundError，
+    而构建任何 urllib opener 时（即使请求的是 http）都会创建 HTTPSHandler。
+    旧版只把 HTTPSHandler.__init__ 换成空实现，仅适用于纯 http；谷歌机翻与
+    配置向导的「测试连接」需要真实 HTTPS，因此显式构造 SSLContext 并加载
+    随包 cacert.pem：既绕开默认证书路径搜索，又保留证书校验。
+    """
+    if getattr(install_https_support, "_installed", False):
+        return
+    install_https_support._installed = True
+    if not getattr(sys, "frozen", False):
+        return
+    ca = resource_path("cacert.pem")
+    if ca.exists():
+        os.environ["SSL_CERT_FILE"] = str(ca)
+    try:
+        import http.client as _hc
+        import urllib.request as _ur
+        import ssl as _ssl
+
+        def _safe_https_init(self, debuglevel=None, context=None, check_hostname=None):
+            _ur.AbstractHTTPHandler.__init__(
+                self,
+                debuglevel if debuglevel is not None else _hc.HTTPSConnection.debuglevel,
+            )
+            if context is None:
+                # 构建机的 codex 版 ssl.py 在 SSLContext.__new__ 里额外加载
+                # Lib/codex-rejected-cas.pem；打包后 __file__ 指向 PYZ 内路径，
+                # 该加载必抛 FileNotFoundError。临时把 __new__ 换成 C 层实现，
+                # 仍构造 Python 层 SSLContext（保留 wrap_socket 等方法）。
+                try:
+                    _ssl.SSLContext.__new__ = _ssl._SSLContext.__new__
+                except Exception:
+                    pass
+                context = _ssl.SSLContext(_ssl.PROTOCOL_TLS_CLIENT)
+                if ca.exists():
+                    context.load_verify_locations(cafile=str(ca))
+                else:
+                    context.check_hostname = False
+                    context.verify_mode = _ssl.CERT_NONE
+            if check_hostname is not None:
+                context.check_hostname = check_hostname
+            self._context = context
+
+        _ur.HTTPSHandler.__init__ = _safe_https_init
+    except Exception:
+        pass
 
 
 # ---------------- 控制台编码（硬约束 3 的共享实现） ----------------
